@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String        @id
+  fullName       String
+  email          String        @unique
+  binusianCardId String        @unique
+  nimOrNik       String
+  facultyOrUnit  String
+  role           String        // STUDENT | LECTURER | STAFF | ADMIN
+  isActive       Boolean       @default(true)
+  reservations   Reservation[]
+}
+
+model SportsFacility {
+  id           String             @id
+  name         String
+  sportType    String             // BASKETBALL | FUTSAL | VOLLEYBALL | BADMINTON
+  locationArea String
+  status       String             @default("ACTIVE") // ACTIVE | MAINTENANCE
+  schedule     OperatingSchedule?
+  reservations Reservation[]
+}
+
+model OperatingSchedule {
+  id                 String         @id
+  facilityId         String         @unique
+  openTime           String         @default("06:00")
+  closeTime          String         @default("19:00")
+  slotDurationMin    Int            @default(60)
+  maxAdvanceDays     Int            @default(3)
+  noShowToleranceMin Int            @default(15)
+  facility           SportsFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+}
+
+model Reservation {
+  id            String         @id
+  userId        String
+  facilityId    String
+  bookingDate   String         // YYYY-MM-DD
+  startTime     String         // HH:00
+  endTime       String         // HH:00
+  status        String         @default("CONFIRMED") // CONFIRMED | CHECKED_IN | CANCELLED | AUTO_CANCELLED | COMPLETED
+  qrToken       String         @unique
+  createdAt     DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  facility      SportsFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  checkInRecord CheckInRecord?
+
+  @@index([facilityId, bookingDate, startTime, status])
+  @@index([userId, bookingDate, startTime, status])
+  @@index([bookingDate, status])
+}
+
+model CheckInRecord {
+  id              String      @id
+  reservationId   String      @unique
+  checkInTime     DateTime    @default(now())
+  method          String      // BINUSIAN_CARD | QR_CODE
+  kioskTerminalId String      @default("KIOSK-GOR-01")
+  reservation     Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+}
