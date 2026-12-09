@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 import { getAppNow } from "@/lib/time";
 
@@ -243,10 +244,10 @@ export async function POST(request: Request) {
       );
     }
 
-    console.error("POST /api/kiosk/checkin error:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_ERROR", message: "Gagal memproses check-in di kiosk." },
-      { status: 500 }
+    return handleApiError(
+      "POST /api/kiosk/checkin",
+      error,
+      "Gagal memproses check-in di kiosk."
     );
   }
 }

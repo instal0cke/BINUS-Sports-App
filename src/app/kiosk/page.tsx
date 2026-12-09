@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useNotifications } from "@/components/NotificationProvider";
 import { ReservationStatusBadge, RoleBadge } from "@/components/StatusBadge";
+import { parseJsonSafe } from "@/lib/http";
 
 interface DemoUserSummary {
   id: string;
@@ -108,8 +109,23 @@ export default function KioskSimulatorPage() {
     setLoading(true);
     try {
       const res = await fetch("/api/kiosk/demo-data", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
+      const { data, errorText } = await parseJsonSafe<{
+        demoUsers?: DemoUserSummary[];
+        confirmedReservations?: ConfirmedKioskItem[];
+        todayCheckedIn?: CheckedInItem[];
+        overdueCount?: number;
+        serverDate?: string;
+        serverTime?: string;
+        message?: string;
+      }>(res);
+      if (!res.ok || !data) {
+        setCheckInError(
+          data?.message ||
+            errorText ||
+            "Gagal memuat data kiosk. Pastikan database telah di-setup."
+        );
+        return;
+      }
       setDemoUsers(Array.isArray(data.demoUsers) ? data.demoUsers : []);
       const queue: ConfirmedKioskItem[] = Array.isArray(
         data.confirmedReservations
@@ -121,12 +137,15 @@ export default function KioskSimulatorPage() {
         Array.isArray(data.todayCheckedIn) ? data.todayCheckedIn : []
       );
       setOverdueCount(Number(data.overdueCount || 0));
-      setServerClock({ date: data.serverDate, time: data.serverTime });
+      if (data.serverDate && data.serverTime) {
+        setServerClock({ date: data.serverDate, time: data.serverTime });
+      }
       if (queue.length > 0) {
         setQrInput((prev) => prev || queue[0].qrToken);
       }
     } catch (err) {
       console.error("Failed loading kiosk data:", err);
+      setCheckInError("Gagal menghubungi server kiosk.");
     } finally {
       setLoading(false);
     }
@@ -162,13 +181,25 @@ export default function KioskSimulatorPage() {
           kioskTerminalId: "KIOSK-GOR-01",
         }),
       });
-      const data = await res.json();
+      const { data, errorText } = await parseJsonSafe<{
+        message?: string;
+        reservation?: {
+          id: string;
+          bookingDate: string;
+          startTime: string;
+          endTime: string;
+          facility: { name: string };
+          user: { fullName: string; binusianCardId: string };
+        };
+        checkInRecord?: { method: string; kioskTerminalId: string };
+      }>(res);
 
-      if (!res.ok) {
-        setCheckInError(data.message || "Check-in gagal.");
+      if (!res.ok || !data?.reservation || !data?.checkInRecord) {
+        const errMsg = data?.message || errorText || "Check-in gagal.";
+        setCheckInError(errMsg);
         notify({
           title: "Kiosk Check-In Gagal",
-          message: data.message || "Reservasi tidak valid.",
+          message: errMsg,
           type: "error",
           category: "Kiosk",
         });
@@ -219,14 +250,30 @@ export default function KioskSimulatorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ includeUpcomingToday: false }),
       });
-      const data = await res.json();
+      const { data, errorText } = await parseJsonSafe<{
+        count?: number;
+        message?: string;
+      }>(res);
+      if (!res.ok || !data) {
+        const errMsg = errorText || "Gagal menjalankan pemeriksaan no-show.";
+        setCheckInError(errMsg);
+        notify({
+          title: "Pemeriksaan No-Show Gagal",
+          message: errMsg,
+          type: "error",
+          category: "Auto-Cancel (BR #7)",
+        });
+        return;
+      }
       notify({
         title: "Pemeriksaan No-Show (+15 Menit)",
-        message: data.message,
-        type: data.count > 0 ? "warning" : "info",
+        message: data.message || "Pemeriksaan no-show selesai.",
+        type: (data.count ?? 0) > 0 ? "warning" : "info",
         category: "Auto-Cancel (BR #7)",
       });
       await fetchDemoData();
+    } catch {
+      setCheckInError("Gagal menghubungi server kiosk.");
     } finally {
       setRunningNoShow(false);
     }

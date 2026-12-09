@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { Download, Printer, RefreshCw } from "lucide-react";
 import { ReservationStatusBadge } from "@/components/StatusBadge";
+import { parseJsonSafe } from "@/lib/http";
 
 interface ReportsResponse {
   mode: "daily" | "monthly";
@@ -91,8 +92,8 @@ export function ReportsTab() {
       const res = await fetch(`/api/admin/reports?${params.toString()}`, {
         cache: "no-store",
       });
-      if (!res.ok) return;
-      const data: ReportsResponse = await res.json();
+      const { data } = await parseJsonSafe<ReportsResponse>(res);
+      if (!res.ok || !data) return;
       setReport(data);
       if (!date) setDate(data.date);
       if (!month) setMonth(data.month);

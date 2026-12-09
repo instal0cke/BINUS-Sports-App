@@ -20,6 +20,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useNotifications } from "@/components/NotificationProvider";
 import { QrCodeViewer } from "@/components/QrCodeViewer";
 import { FacilityStatusBadge } from "@/components/StatusBadge";
+import { parseJsonSafe } from "@/lib/http";
 import type {
   AvailabilityResponseDTO,
   AvailabilitySlotDTO,
@@ -88,7 +89,19 @@ export default function ScheduleBookingPage() {
           router.replace("/login");
           return;
         }
-        const json: AvailabilityResponseDTO = await res.json();
+        const { data: json, errorText } =
+          await parseJsonSafe<AvailabilityResponseDTO & { message?: string }>(
+            res
+          );
+        if (!res.ok || !json) {
+          notify({
+            title: "Gagal Memuat Jadwal",
+            message: json?.message || errorText || "Gagal memuat ketersediaan jadwal.",
+            type: "error",
+            category: "Schedule",
+          });
+          return;
+        }
         setData(json);
         setSelectedDate((prev) => prev || json.selectedDate);
         if (json.facilities.length > 0) {
@@ -100,7 +113,7 @@ export default function ScheduleBookingPage() {
         setLoading(false);
       }
     },
-    [user, router]
+    [user, router, notify]
   );
 
   useEffect(() => {
@@ -145,21 +158,27 @@ export default function ScheduleBookingPage() {
         }),
       });
 
-      const json = await res.json();
-      if (!res.ok) {
-        setBookingError(json.message || "Gagal membuat reservasi.");
+      const { data: json, errorText } = await parseJsonSafe<{
+        reservation?: ReservationDTO;
+        message?: string;
+        error?: string;
+      }>(res);
+      if (!res.ok || !json?.reservation) {
+        const errMsg =
+          json?.message || errorText || "Gagal membuat reservasi.";
+        setBookingError(errMsg);
         notify({
           title: "Reservasi Ditolak",
-          message: json.message || "Aturan bisnis mencegah reservasi ini.",
+          message: errMsg,
           type: "error",
-          category: json.error || "Business Rule",
+          category: json?.error || "Business Rule",
         });
         // Refresh availability in case another user booked it first (BR #7)
         await fetchAvailability(data.selectedDate);
         return;
       }
 
-      setConfirmedReservation(json.reservation as ReservationDTO);
+      setConfirmedReservation(json.reservation);
       notify({
         title: "Konfirmasi Reservasi Terkirim",
         message: `${json.reservation.id}: ${modalTarget.facility.name} (${data.selectedDate} ${modalTarget.slot.startTime}–${modalTarget.slot.endTime}). QR Code siap digunakan di Kiosk.`,

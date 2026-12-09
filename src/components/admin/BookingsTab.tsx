@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useNotifications } from "@/components/NotificationProvider";
 import { ReservationStatusBadge, RoleBadge } from "@/components/StatusBadge";
+import { parseJsonSafe } from "@/lib/http";
 import type { ReservationDTO } from "@/types/booking";
 
 export function BookingsTab() {
@@ -34,8 +35,10 @@ export function BookingsTab() {
       const res = await fetch(`/api/admin/reservations?${params.toString()}`, {
         cache: "no-store",
       });
-      if (!res.ok) return;
-      const data = await res.json();
+      const { data } = await parseJsonSafe<{ reservations?: ReservationDTO[] }>(
+        res
+      );
+      if (!res.ok || !data) return;
       setReservations(Array.isArray(data.reservations) ? data.reservations : []);
     } finally {
       setLoading(false);
@@ -58,11 +61,11 @@ export function BookingsTab() {
       const res = await fetch(`/api/admin/reservations/${item.id}/force-cancel`, {
         method: "POST",
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const { data, errorText } = await parseJsonSafe<{ message?: string }>(res);
+      if (!res.ok || !data) {
         notify({
           title: "Force Cancel Gagal",
-          message: data.message || "Gagal membatalkan reservasi.",
+          message: data?.message || errorText || "Gagal membatalkan reservasi.",
           type: "error",
           category: "Admin",
         });
@@ -71,7 +74,7 @@ export function BookingsTab() {
 
       notify({
         title: "Force Cancel Berhasil",
-        message: data.message,
+        message: data.message || "Reservasi berhasil dibatalkan.",
         type: "warning",
         category: "Admin (BR #7 & BR #8)",
       });
@@ -89,11 +92,23 @@ export function BookingsTab() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ includeUpcomingToday: false }),
       });
-      const data = await res.json();
+      const { data, errorText } = await parseJsonSafe<{
+        count?: number;
+        message?: string;
+      }>(res);
+      if (!res.ok || !data) {
+        notify({
+          title: "Pemeriksaan No-Show Gagal",
+          message: errorText || "Gagal menjalankan pemeriksaan no-show.",
+          type: "error",
+          category: "Auto-Cancel (BR #7)",
+        });
+        return;
+      }
       notify({
         title: "Simulasi Auto-Cancel No-Show (+15 Min)",
-        message: data.message,
-        type: data.count > 0 ? "warning" : "info",
+        message: data.message || "Pemeriksaan no-show selesai.",
+        type: (data.count ?? 0) > 0 ? "warning" : "info",
         category: "Auto-Cancel (BR #7)",
       });
       await loadBookings();

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw, Save, Wrench } from "lucide-react";
 import { useNotifications } from "@/components/NotificationProvider";
 import { FacilityStatusBadge } from "@/components/StatusBadge";
+import { parseJsonSafe } from "@/lib/http";
 import type { OperatingScheduleDTO } from "@/types/booking";
 
 interface AdminFacilityRow {
@@ -36,8 +37,10 @@ export function FacilitiesTab() {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/facilities", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
+      const { data } = await parseJsonSafe<{ facilities?: AdminFacilityRow[] }>(
+        res
+      );
+      if (!res.ok || !data) return;
       const rows: AdminFacilityRow[] = Array.isArray(data.facilities)
         ? data.facilities
         : [];
@@ -94,11 +97,12 @@ export function FacilitiesTab() {
           applyScheduleToAll,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const { data, errorText } = await parseJsonSafe<{ message?: string }>(res);
+      if (!res.ok || !data) {
         notify({
           title: "Gagal Menyimpan Fasilitas",
-          message: data.message || "Periksa kembali nilai jadwal.",
+          message:
+            data?.message || errorText || "Periksa kembali nilai jadwal.",
           type: "error",
           category: "Admin (BR #8)",
         });
@@ -107,7 +111,7 @@ export function FacilitiesTab() {
 
       notify({
         title: "Kebijakan Fasilitas Diperbarui",
-        message: data.message,
+        message: data.message || "Kebijakan fasilitas berhasil disimpan.",
         type: "success",
         category: "Admin (BR #8)",
       });

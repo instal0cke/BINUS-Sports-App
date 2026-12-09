@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-error";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAppNow, isSlotInPast } from "@/lib/time";
@@ -35,10 +36,10 @@ export async function GET() {
       reservations: enriched,
     });
   } catch (error) {
-    console.error("GET /api/reservations/my error:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_ERROR", message: "Gagal memuat daftar reservasi." },
-      { status: 500 }
+    return handleApiError(
+      "GET /api/reservations/my",
+      error,
+      "Gagal memuat daftar reservasi."
     );
   }
 }

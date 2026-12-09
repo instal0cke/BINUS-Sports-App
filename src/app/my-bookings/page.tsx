@@ -19,6 +19,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useNotifications } from "@/components/NotificationProvider";
 import { QrCodeViewer } from "@/components/QrCodeViewer";
 import { ReservationStatusBadge } from "@/components/StatusBadge";
+import { parseJsonSafe } from "@/lib/http";
 import type { ReservationDTO } from "@/types/booking";
 
 const FILTER_TABS = [
@@ -63,7 +64,12 @@ export default function MyBookingsPage() {
         router.replace("/login");
         return;
       }
-      const data = await res.json();
+      const { data } = await parseJsonSafe<{
+        reservations?: ReservationDTO[];
+        serverDate?: string;
+        serverTime?: string;
+      }>(res);
+      if (!res.ok || !data) return;
       setReservations(Array.isArray(data.reservations) ? data.reservations : []);
       if (data.serverDate && data.serverTime) {
         setServerClock({ date: data.serverDate, time: data.serverTime });
@@ -94,12 +100,14 @@ export default function MyBookingsPage() {
       const res = await fetch(`/api/reservations/${cancelTarget.id}/cancel`, {
         method: "POST",
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setActionError(data.message || "Gagal membatalkan reservasi.");
+      const { data, errorText } = await parseJsonSafe<{ message?: string }>(res);
+      if (!res.ok || !data) {
+        const errMsg =
+          data?.message || errorText || "Gagal membatalkan reservasi.";
+        setActionError(errMsg);
         notify({
           title: "Pembatalan Ditolak",
-          message: data.message || "Batas waktu pembatalan telah lewat.",
+          message: errMsg,
           type: "error",
           category: "Cancellation (BR #6)",
         });
@@ -108,7 +116,7 @@ export default function MyBookingsPage() {
 
       notify({
         title: "Reservasi Dibatalkan",
-        message: data.message,
+        message: data.message || "Reservasi berhasil dibatalkan.",
         type: "info",
         category: "Cancellation (BR #7)",
       });

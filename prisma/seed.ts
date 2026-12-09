@@ -138,9 +138,10 @@ async function main() {
   const dDayAfter = addDays(today, 2);
 
   // Pick safe slot hours relative to current UTC hour for today's records
-  // At 15:xx UTC: pastSlotA = 09:00, pastSlotB = 10:00, checkedInSlot = 14:00, upcomingA = 16:00, upcomingB = 17:00
-  const overdueHourA = now.hours >= 9 ? now.hours - 2 : 6;
-  const overdueHourB = now.hours >= 8 ? now.hours - 1 : 6;
+  const overdueHourA =
+    now.hours >= 9 ? Math.min(Math.max(now.hours - 2, 6), 16) : 6;
+  const overdueHourB =
+    now.hours >= 8 ? Math.min(Math.max(now.hours - 1, 7), 17) : 6;
   const checkedInHour = now.hours >= 7 && now.hours <= 18 ? now.hours : 10;
   const upcomingHourA = now.hours < 17 ? Math.max(now.hours + 1, 6) : -1;
   const upcomingHourB = now.hours < 16 ? Math.max(now.hours + 2, 7) : -1;

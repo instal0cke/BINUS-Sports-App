@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { parseJsonSafe } from "@/lib/http";
 import type { AppUser } from "@/types/booking";
 
 interface AuthContextValue {
@@ -26,11 +27,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async (): Promise<AppUser | null> => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
-      if (!res.ok) {
+      const { data } = await parseJsonSafe<{
+        user?: AppUser | null;
+        demoUsers?: AppUser[];
+      }>(res);
+      if (!res.ok || !data) {
         setUser(null);
         return null;
       }
-      const data = await res.json();
       setUser(data.user ?? null);
       setDemoUsers(Array.isArray(data.demoUsers) ? data.demoUsers : []);
       return data.user ?? null;
@@ -53,38 +57,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const loginWithUserId = useCallback(async (userId: string) => {
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      return { ok: false, error: data.message || "Gagal login." };
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const { data, errorText } = await parseJsonSafe<{
+        user?: AppUser;
+        message?: string;
+      }>(res);
+      if (!res.ok || !data?.user) {
+        return {
+          ok: false,
+          error: data?.message || errorText || "Gagal login.",
+        };
+      }
+      setUser(data.user);
+      return { ok: true, user: data.user };
+    } catch {
+      return {
+        ok: false,
+        error: "Gagal menghubungi server. Pastikan server Next.js berjalan.",
+      };
     }
-    setUser(data.user);
-    return { ok: true, user: data.user as AppUser };
   }, []);
 
   const loginWithCredentials = useCallback(
     async (identifier: string, password: string) => {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.message || "Gagal login." };
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier, password }),
+        });
+        const { data, errorText } = await parseJsonSafe<{
+          user?: AppUser;
+          message?: string;
+        }>(res);
+        if (!res.ok || !data?.user) {
+          return {
+            ok: false,
+            error: data?.message || errorText || "Gagal login.",
+          };
+        }
+        setUser(data.user);
+        return { ok: true, user: data.user };
+      } catch {
+        return {
+          ok: false,
+          error: "Gagal menghubungi server. Pastikan server Next.js berjalan.",
+        };
       }
-      setUser(data.user);
-      return { ok: true, user: data.user as AppUser };
     },
     []
   );
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     setUser(null);
   }, []);
 

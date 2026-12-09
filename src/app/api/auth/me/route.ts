@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-error";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -24,10 +25,10 @@ export async function GET() {
 
     return NextResponse.json({ user, demoUsers });
   } catch (error) {
-    console.error("GET /api/auth/me error:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_ERROR", message: "Gagal mengambil data sesi pengguna." },
-      { status: 500 }
+    return handleApiError(
+      "GET /api/auth/me",
+      error,
+      "Gagal mengambil data sesi pengguna."
     );
   }
 }

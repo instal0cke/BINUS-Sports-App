@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-error";
 import { requireAuth } from "@/lib/auth";
 import { ACTIVE_RESERVATION_STATUSES } from "@/lib/booking-service";
 import { prisma } from "@/lib/prisma";
@@ -163,10 +164,10 @@ export async function GET(request: NextRequest) {
       facilities: facilityViews,
     });
   } catch (error) {
-    console.error("GET /api/availability error:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_ERROR", message: "Gagal memuat ketersediaan jadwal." },
-      { status: 500 }
+    return handleApiError(
+      "GET /api/availability",
+      error,
+      "Gagal memuat ketersediaan jadwal."
     );
   }
 }

@@ -33,32 +33,26 @@ cd BINUS-Sports-App
 npm install
 ```
 
-### 3. Konfigurasi Environment Variables
+*(Skrip `postinstall` akan otomatis menjalankan `prisma generate`.)*
 
-Salin file `.env.example` menjadi `.env`:
+### 3. Setup Environment & Seed Database (Satu Perintah)
 
-```bash
-cp .env.example .env
-```
-
-Isi default `.env`:
-
-```env
-DATABASE_URL="file:./dev.db"
-APP_TIMEZONE="UTC"
-```
-
-> Catatan: Anda dapat mengubah `APP_TIMEZONE` (misalnya `"Asia/Jakarta"`) sesuai kebutuhan waktu lokal saat demonstrasi.
-
-### 4. Setup & Seed Database (SQLite + Prisma)
-
-Generate Prisma Client, sinkronkan skema ke database SQLite lokal, dan isi data awal (4 user demo, 4 lapangan, jadwal operasional, serta 15 sampel reservasi):
+Jalankan perintah berikut untuk otomatis membuat `.env` (jika belum ada), generate Prisma Client, membuat tabel SQLite (`prisma/dev.db`), dan mengisi seed data awal:
 
 ```bash
-npx prisma generate
-npx prisma db push
-npx prisma db seed
+npm run setup
 ```
+
+> Jika ingin setup manual per langkah:
+> - **macOS / Linux / Git Bash:** `cp .env.example .env`
+> - **Windows CMD:** `copy .env.example .env`
+> - **Windows PowerShell:** `Copy-Item .env.example .env`
+> Lalu jalankan:
+> ```bash
+> npx prisma generate
+> npx prisma db push
+> npx prisma db seed
+> ```
 
 Untuk mereset dan mengisi ulang database dari awal kapan saja:
 
@@ -66,7 +60,7 @@ Untuk mereset dan mengisi ulang database dari awal kapan saja:
 npm run db:reset
 ```
 
-### 5. Jalankan Aplikasi
+### 4. Jalankan Aplikasi
 
 **Mode Development:**
 
@@ -82,6 +76,15 @@ npm run start
 ```
 
 Setelah server aktif, buka **`http://localhost:3000`** di browser Anda (otomatis diarahkan ke `/login` jika belum login).
+
+---
+
+## Troubleshooting
+
+Jika muncul error saat login atau mengakses Kiosk Simulator (seperti `Gagal login` atau respons kosong):
+1. Pastikan Anda sudah menjalankan `npm run setup` di folder root proyek sehingga file `.env` dan `prisma/dev.db` sudah terbuat.
+2. Pastikan sudah menjalankan `npx prisma generate` (khususnya jika baru berpindah OS antara Windows/macOS/Linux).
+3. Restart server `npm run dev` setelah menjalankan `npm run setup`.
 
 ---
 

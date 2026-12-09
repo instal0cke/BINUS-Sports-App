@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 import { getAppNow, isReservationOverdueNoShow } from "@/lib/time";
 
@@ -96,10 +97,10 @@ export async function GET() {
       overdueCount,
     });
   } catch (error) {
-    console.error("GET /api/kiosk/demo-data error:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_ERROR", message: "Gagal memuat data simulator kiosk." },
-      { status: 500 }
+    return handleApiError(
+      "GET /api/kiosk/demo-data",
+      error,
+      "Gagal memuat data simulator kiosk."
     );
   }
 }

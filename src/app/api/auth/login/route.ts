@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/lib/api-error";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -95,10 +96,10 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
-    console.error("POST /api/auth/login error:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_ERROR", message: "Gagal memproses login." },
-      { status: 500 }
+    return handleApiError(
+      "POST /api/auth/login",
+      error,
+      "Gagal memproses login."
     );
   }
 }
